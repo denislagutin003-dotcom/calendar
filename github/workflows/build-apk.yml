@@ -1,0 +1,47 @@
+name: Build APK from PWA
+
+on:
+  workflow_dispatch: # Позволяет запускать сборку вручную кнопкой
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install Bubblewrap CLI
+        run: npm i -g @bubblewrap/cli
+
+      - name: Initialize and Build TWA
+        run: |
+          # Создаем временную папку для проекта и переходим в нее
+          mkdir twa-project && cd twa-project
+          
+          # Инициализируем проект из твоего манифеста
+          # --directory ./twa-app создаст папку с проектом
+          bubblewrap init --manifest https://denislagutin003-dotcom.github.io/calendar/manifest.webmanifest --directory ./twa-app
+          
+          cd twa-app
+          
+          # Собираем APK
+          bubblewrap build
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: my-calendar-apk
+          path: twa-project/twa-app/app-release-signed.apk
