@@ -1,9 +1,7 @@
-name: Build APK from PWA
+name: Build APK
 
 on:
-  workflow_dispatch: # Позволяет запускать сборку вручную кнопкой
-  push:
-    branches: [ main ]
+  workflow_dispatch: # Кнопка ручного запуска
 
 jobs:
   build:
@@ -26,22 +24,33 @@ jobs:
       - name: Install Bubblewrap CLI
         run: npm i -g @bubblewrap/cli
 
-      - name: Initialize and Build TWA
+      - name: Build TWA (Android App)
         run: |
-          # Создаем временную папку для проекта и переходим в нее
-          mkdir twa-project && cd twa-project
+          # Создаем папку для проекта
+          mkdir twa && cd twa
           
-          # Инициализируем проект из твоего манифеста
-          # --directory ./twa-app создаст папку с проектом
-          bubblewrap init --manifest https://denislagutin003-dotcom.github.io/calendar/manifest.webmanifest --directory ./twa-app
+          # Инициализируем без лишних вопросов (--yes)
+          bubblewrap init --manifest https://denislagutin003-dotcom.github.io/calendar/manifest.webmanifest --directory ./app --yes
           
-          cd twa-app
+          cd app
           
-          # Собираем APK
-          bubblewrap build
+          # Генерируем ключ для подписи
+          keytool -genkey -v -keystore android.keystore -alias android -keyalg RSA -keysize 2048 -validity 10000 -storepass password -keypass password -dname "CN=Android,O=Android,C=US"
+          
+          # Собираем APK, явно указывая пароли
+          bubblewrap build --skipPwaValidation \
+            --signingKeyPath android.keystore \
+            --signingKeyAlias android \
+            --keystorePassword password \
+            --keyPassword password
+
+      - name: Prepare APK
+        run: |
+          cd twa/app
+          cp app-release-signed.apk calendar.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: my-calendar-apk
-          path: twa-project/twa-app/app-release-signed.apk
+          path: twa/app/calendar.apk
