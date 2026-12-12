@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#f4f3ef">
+<meta name="description" content="Лёгкий календарь с заметками">
+<title>Календарь</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" id="favicon">
+<link rel="apple-touch-icon" id="appleIcon">
+<style>
+:root{--ink:#30343a;--muted:#92969b;--red:#df6468;--glass:rgba(255,255,255,.62);--line:rgba(255,255,255,.88)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100vh;color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(ellipse at 12% 0%,#fff 0,transparent 42%),radial-gradient(ellipse at 90% 30%,#e9edf0 0,transparent 40%),linear-gradient(145deg,#f6f5f1,#e9e9e5);display:flex;justify-content:center;padding:24px 15px 40px;user-select:none;-webkit-user-select:none}
+.app{width:min(100%,520px)}
+.monthbar{position:relative;display:flex;align-items:center;justify-content:space-between;margin:8px 4px 18px}
+.month{display:flex;flex-direction:column;align-items:center;justify-content:center;border:0;background:transparent;padding:4px 14px;border-radius:14px;font-family:inherit;cursor:pointer;outline:none;line-height:1}
+.month:focus,.month:focus-visible,.month:active,.month:hover{background:transparent;outline:none;box-shadow:none}
+.month-name{font-size:32px;font-weight:650;letter-spacing:-.045em;text-transform:capitalize;color:var(--ink);line-height:1.05}
+.year{font-size:14px;color:#7d838a;font-weight:520;margin-top:1px;line-height:1;font-variant-numeric:tabular-nums}
+.nav{width:42px;height:42px;border:1px solid rgba(255,255,255,.9);border-radius:16px;background:rgba(255,255,255,.55);box-shadow:0 8px 22px #727a8312,inset 0 1px 0 #fff;backdrop-filter:blur(16px);font-size:23px;color:#626970;cursor:pointer;transition:transform .15s ease}
+.nav:active{transform:scale(.94)}
+.month-menu{position:absolute;top:calc(100% + 10px);left:50%;transform:translateX(-50%);opacity:0;pointer-events:none;width:min(300px,calc(100vw - 40px));padding:10px;border-radius:20px;background:rgba(255,255,255,.92);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border:1px solid rgba(255,255,255,.95);box-shadow:0 18px 50px rgba(48,57,65,.15),inset 0 1px 0 #fff;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;z-index:20;transform-origin:top center}
+.month-menu.open{pointer-events:auto;animation:menuDrop .4s cubic-bezier(.16,.78,.22,1) both}
+.month-menu.closing{pointer-events:none;animation:menuClose .22s ease forwards}
+.month-item{border:0;background:transparent;border-radius:12px;padding:10px 6px;font-size:13px;color:var(--ink);cursor:pointer;font-family:inherit;text-transform:capitalize;transition:background .15s ease,transform .1s ease}
+.month-item:hover{background:rgba(0,0,0,.05)}
+.month-item:active{transform:scale(.96)}
+.month-item.current{box-shadow:inset 0 0 0 2px rgba(48,52,58,.85);font-weight:600}
+.month-item.active{background:#30343a;color:#fff;font-weight:600;box-shadow:none}
+.month-item.active:hover{background:#30343a}
+.calendar{padding:18px 14px 16px;border:1px solid var(--line);border-radius:27px;background:var(--glass);box-shadow:0 18px 45px rgba(67,74,82,.08),inset 0 1px 0 #fff;backdrop-filter:blur(22px)}
+.week,.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.week{margin-bottom:10px}
+.week div{text-align:center;color:#a0a4a8;font-size:11px;font-weight:650;padding:7px 0}
+.day{position:relative;min-width:0;aspect-ratio:1;border:0;border-radius:17px;overflow:hidden;background:transparent;color:var(--ink);font-size:15px;font-weight:520;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;outline:none;caret-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .12s ease}
+.day:active{transform:scale(.94)}
+.day.out{color:#c6c8c9}
+.day.weekend{color:var(--red)}
+.day.today{background:linear-gradient(160deg,#ffffff 0%,#eef4f7 60%,#e1ebef 100%);box-shadow:inset 0 0 0 2px #30343a,inset 0 1px 1px rgba(255,255,255,.95);font-weight:640}
+.day.marked::before{content:"";position:absolute;left:22%;right:22%;top:50%;height:1.5px;background:currentColor;transform:rotate(-18deg);border-radius:3px;pointer-events:none}
+.day.hasnote::after{content:"";position:absolute;width:4px;height:4px;border-radius:50%;background:#7f9ca8;bottom:6px;left:calc(50% - 2px);pointer-events:none}
+.note-panel{margin-top:16px;padding:17px 18px;border-radius:22px;border:1px solid rgba(255,255,255,.9);background:rgba(255,255,255,.56);backdrop-filter:blur(18px);box-shadow:0 12px 30px #606a7510;animation:rise .28s ease both}
+.note-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.note-date{font-size:12px;color:#8c9297;font-weight:650;text-transform:capitalize}
+.close-x{border:0;background:transparent;color:#a0a4a8;font-size:20px;line-height:1;padding:2px 8px;cursor:pointer;border-radius:8px}
+.close-x:hover{background:rgba(0,0,0,.05)}
+.note-body{font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.note-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.smallbtn{border:0;background:rgba(229,233,235,.8);color:#687078;border-radius:12px;padding:8px 13px;font-size:12px;cursor:pointer}
+.smallbtn.delete{color:#bd686b;background:rgba(245,226,225,.7)}
+.bubble{position:fixed;z-index:10;width:min(290px,calc(100vw - 34px));padding:15px;background:rgba(255,255,255,.88);border:1px solid #fff;box-shadow:0 18px 50px rgba(48,57,65,.2),inset 0 1px 0 white;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);transform-origin:var(--ox,50%) var(--oy,0%);animation:noteDrop .4s cubic-bezier(.16,.78,.22,1) both;will-change:transform,opacity,filter}
+.bubble-title{font-size:12px;color:#8c9398;font-weight:650;margin:0 0 9px}
+.bubble textarea{display:block;width:100%;height:90px;resize:none;border:0;outline:0;background:rgba(239,242,242,.7);border-radius:13px;padding:11px;color:#343a40;font-family:inherit;font-size:14px;line-height:1.45;font-weight:400;letter-spacing:normal;user-select:text;-webkit-user-select:text}
+.bubble textarea::placeholder{color:#a0a5a8;font-family:inherit;font-size:14px;font-weight:400;opacity:1}
+.bubble-footer{display:flex;justify-content:flex-end;align-items:center;margin-top:10px}
+.save{border:0;border-radius:12px;padding:9px 16px;background:#46545e;color:white;font-family:inherit;font-size:12px;font-weight:650;cursor:pointer}
+.scrim{position:fixed;inset:0;z-index:9;background:transparent}
+@keyframes noteDrop{
+  0%{opacity:0;transform:scale(.85);filter:blur(6px)}
+  100%{opacity:1;transform:scale(1);filter:blur(0)}
+}
+@keyframes menuDrop{0%{opacity:0;transform:translateX(-50%) translateY(-9px) scale(.85);filter:blur(6px)}100%{opacity:1;transform:translateX(-50%) translateY(0) scale(1);filter:blur(0)}}
+@keyframes menuClose{0%{opacity:1;transform:translateX(-50%) translateY(0) scale(1);filter:blur(0)}100%{opacity:0;transform:translateX(-50%) translateY(-6px) scale(.94);filter:blur(3px)}}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:380px){.calendar{padding:14px 9px}.week,.days{gap:3px}.day{border-radius:14px;font-size:14px}.month-name{font-size:29px}.year{font-size:13px}}
+</style>
+</head>
+<body>
+<main class="app">
+ <div class="monthbar">
+  <button class="nav" id="prev" aria-label="Предыдущий месяц">‹</button>
+  <button class="month" id="month" aria-haspopup="true" aria-expanded="false">
+    <span class="month-name" id="monthName"></span>
+    <span class="year" id="year"></span>
+  </button>
+  <button class="nav" id="next" aria-label="Следующий месяц">›</button>
+  <div class="month-menu" id="monthMenu" role="menu"></div>
+ </div>
+ <section class="calendar">
+  <div class="week"><div>ПН</div><div>ВТ</div><div>СР</div><div>ЧТ</div><div>ПТ</div><div>СБ</div><div>ВС</div></div>
+  <div class="days" id="days"></div>
+ </section>
+ <section id="notePanel"></section>
+</main>
+<script>
+/* ============ ДИНАМИЧЕСКАЯ ИКОНКА ============ */
+const MONTHS_SHORT=['ЯНВ','ФЕВ','МАР','АПР','МАЙ','ИЮН','ИЮЛ','АВГ','СЕН','ОКТ','НОЯ','ДЕК'];
+const DOW_SHORT=['ВС','ПН','ВТ','СР','ЧТ','ПТ','СБ'];
+
+function roundRect(ctx,x,y,w,h,r){
+  if(ctx.roundRect){ctx.beginPath();ctx.roundRect(x,y,w,h,r);return;}
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
+
+function drawCalendarIcon(){
+  const size=512;
+  const c=document.createElement('canvas');
+  c.width=c.height=size;
+  const ctx=c.getContext('2d');
+  const now=new Date();
+  const day=now.getDate();
+  const month=MONTHS_SHORT[now.getMonth()];
+  const dow=DOW_SHORT[now.getDay()];
+
+  const g=ctx.createLinearGradient(0,0,size,size);
+  g.addColorStop(0,'#ffffff');
+  g.addColorStop(1,'#e1ebef');
+  ctx.fillStyle=g;
+  roundRect(ctx,0,0,size,size,size*0.22);
+  ctx.fill();
+
+  ctx.lineWidth=Math.round(size*0.045);
+  ctx.strokeStyle='#30343a';
+  roundRect(ctx,ctx.lineWidth/2,ctx.lineWidth/2,size-ctx.lineWidth,size-ctx.lineWidth,size*0.2);
+  ctx.stroke();
+
+  ctx.fillStyle='#df6468';
+  ctx.font=`700 ${Math.round(size*0.17)}px system-ui,-apple-system,Roboto,Arial,sans-serif`;
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  ctx.fillText(month,size/2,size*0.26);
+
+  ctx.fillStyle='#30343a';
+  ctx.font=`700 ${Math.round(size*0.54)}px system-ui,-apple-system,Roboto,Arial,sans-serif`;
+  ctx.fillText(String(day),size/2,size*0.61);
+
+  ctx.fillStyle='#7d838a';
+  ctx.font=`600 ${Math.round(size*0.12)}px system-ui,-apple-system,Roboto,Arial,sans-serif`;
+  ctx.fillText(dow,size/2,size*0.87);
+
+  return c.toDataURL('image/png');
+}
+
+let lastIconDate='';
+function applyFavicon(force){
+  const today=new Date().toDateString();
+  if(!force&&today===lastIconDate)return;
+  lastIconDate=today;
+  const url=drawCalendarIcon();
+  const fav=document.getElementById('favicon');
+  const apple=document.getElementById('appleIcon');
+  if(fav)fav.href=url;
+  if(apple)apple.href=url;
+}
+
+function scheduleMidnight(){
+  const now=new Date();
+  const next=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,0,0,2);
+  setTimeout(()=>{applyFavicon(true);scheduleMidnight();},next-now);
+}
+
+applyFavicon(true);
+scheduleMidnight();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)applyFavicon(false);});
+window.addEventListener('focus',()=>applyFavicon(false));
+/* ============================================ */
+
+const monthNames=['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
+const today=new Date();
+let shown=new Date(today.getFullYear(),today.getMonth(),1);
+const key=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const $=id=>document.getElementById(id);
+let notes=JSON.parse(localStorage.getItem('mycal_notes')||'{}');
+let marked=JSON.parse(localStorage.getItem('mycal_marked')||'[]');
+let activeNoteKey=null, bubble=null, pressTimer=null, longFired=false;
+let lastTap={key:null,time:0}, pressPoint={x:0,y:0}, suppressClick=false;
+let monthMenuOpen=false;
+function persist(){localStorage.setItem('mycal_notes',JSON.stringify(notes));localStorage.setItem('mycal_marked',JSON.stringify(marked));}
+function consumeSuppress(){if(suppressClick){suppressClick=false;return true;}return false;}
+
+function render(){
+ $('monthName').textContent=monthNames[shown.getMonth()];
+ $('year').textContent=shown.getFullYear();
+ const first=new Date(shown.getFullYear(),shown.getMonth(),1);
+ const offset=(first.getDay()+6)%7;
+ const start=new Date(first);start.setDate(first.getDate()-offset);
+ const html=[];
+ for(let i=0;i<42;i++){
+  const d=new Date(start);d.setDate(start.getDate()+i);
+  const k=key(d),inMonth=d.getMonth()===shown.getMonth();
+  const isToday=k===key(today),isWeekend=d.getDay()===0||d.getDay()===6;
+  const cls=['day'];
+  if(!inMonth)cls.push('out');
+  if(isWeekend)cls.push('weekend');
+  if(isToday)cls.push('today');
+  if(marked.includes(k))cls.push('marked');
+  if(notes[k])cls.push('hasnote');
+  html.push(`<button class="${cls.join(' ')}" data-key="${k}" aria-label="${d.getDate()}">${d.getDate()}</button>`);
+ }
+ $('days').innerHTML=html.join('');
+ $('days').querySelectorAll('.day').forEach(el=>{
+  el.addEventListener('pointerdown',e=>startPress(e,el));
+  ['pointerup','pointerleave','pointercancel'].forEach(ev=>el.addEventListener(ev,endPress));
+ });
+ renderPanel();
+}
+
+function startPress(e,el){
+ if(e.pointerType==='mouse'&&e.button!==0)return;
+ longFired=false;clearTimeout(pressTimer);
+ pressPoint={x:e.clientX,y:e.clientY};
+ const k=el.dataset.key;
+ pressTimer=setTimeout(()=>{pressTimer=null;longFired=true;openBubble(el,k,pressPoint.x,pressPoint.y);},560);
+}
+function onMove(e){
+ if(!pressTimer)return;
+ const dx=e.clientX-pressPoint.x,dy=e.clientY-pressPoint.y;
+ if(dx*dx+dy*dy>144){clearTimeout(pressTimer);pressTimer=null;}
+}
+document.addEventListener('pointermove',onMove,{passive:true});
+function endPress(){if(pressTimer){clearTimeout(pressTimer);pressTimer=null;}}
+function toggleMark(k){marked=marked.includes(k)?marked.filter(x=>x!==k):[...marked,k];persist();render();}
+
+function buildMonthMenu(){
+ const shownM=shown.getMonth();
+ const shownY=shown.getFullYear();
+ const todayM=today.getMonth();
+ const isCurrentYear=shownY===today.getFullYear();
+ $('monthMenu').innerHTML=monthNames.map((m,i)=>{
+  const cls=['month-item'];
+  if(isCurrentYear&&i===todayM)cls.push('current');
+  if(i===shownM)cls.push('active');
+  return `<button class="${cls.join(' ')}" role="menuitem" data-m="${i}">${m}</button>`;
+ }).join('');
+}
+function openMonthMenu(){
+ buildMonthMenu();
+ const menu=$('monthMenu');
+ menu.classList.remove('closing');
+ menu.classList.add('open');
+ $('month').setAttribute('aria-expanded','true');
+ monthMenuOpen=true;
+}
+function closeMonthMenu(){
+ const menu=$('monthMenu');
+ if(!menu.classList.contains('open'))return;
+ menu.classList.remove('open');
+ menu.classList.add('closing');
+ $('month').setAttribute('aria-expanded','false');
+ monthMenuOpen=false;
+}
+$('monthMenu').addEventListener('animationend',e=>{
+ if(e.animationName==='menuClose')e.currentTarget.classList.remove('closing');
+});
+$('monthMenu').addEventListener('click',e=>{
+ const btn=e.target.closest('.month-item');
+ if(!btn)return;
+ e.stopPropagation();
+ const m=Number(btn.dataset.m);
+ if(m!==shown.getMonth()){shown.setMonth(m);render();}
+ closeMonthMenu();
+});
+$('month').addEventListener('click',e=>{
+ e.stopPropagation();
+ if(monthMenuOpen)closeMonthMenu();else openMonthMenu();
+});
+document.addEventListener('click',()=>{if(monthMenuOpen)closeMonthMenu();});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&monthMenuOpen){e.preventDefault();closeMonthMenu();}
+});
+
+function openBubble(el,k,pointerX,pointerY){
+ closeBubble();
+ const width=Math.min(290,window.innerWidth-34);
+ const approxH=210;
+ const tail=16;
+
+ let left=pointerX-tail;
+ let top=pointerY-approxH+tail;
+ let tailAtBottom=true;
+
+ if(top<10){
+  top=pointerY+18;
+  tailAtBottom=false;
+ }
+ left=Math.max(12,Math.min(window.innerWidth-width-12,left));
+ top=Math.max(12,Math.min(window.innerHeight-approxH-12,top));
+
+ const ox=pointerX-left;
+ const oy=pointerY-top;
+
+ const scrim=document.createElement('div');scrim.className='scrim';
+ scrim.addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();suppressClick=true;setTimeout(()=>{suppressClick=false;},400);saveBubble();});
+ document.body.appendChild(scrim);
+
+ const b=document.createElement('div');b.className='bubble';
+ b.style.left=left+'px';
+ b.style.top=top+'px';
+ b.style.borderRadius=tailAtBottom?'22px 22px 22px 7px':'22px 22px 7px 22px';
+ b.style.setProperty('--ox',ox+'px');
+ b.style.setProperty('--oy',oy+'px');
+
+ const d=new Date(k+'T12:00:00');
+ const dateLabel=d.toLocaleDateString('ru-RU',{day:'numeric',month:'long'});
+ b.innerHTML=`<div class="bubble-title">Заметка · ${dateLabel}</div><textarea maxlength="1000" placeholder="Напишите что-нибудь…"></textarea><div class="bubble-footer"><button class="save">Готово</button></div>`;
+ document.body.appendChild(b);
+ bubble={b,scrim,k};
+ const ta=b.querySelector('textarea');ta.value=notes[k]||'';
+ b.querySelector('.save').addEventListener('click',saveBubble);
+ ta.addEventListener('keydown',ev=>{
+  if(ev.key==='Escape'){ev.preventDefault();closeBubble();}
+  else if(ev.key==='Enter'&&(ev.ctrlKey||ev.metaKey)){ev.preventDefault();saveBubble();}
+ });
+}
+function saveBubble(){
+ if(!bubble)return;
+ const {k,b}=bubble;
+ const v=b.querySelector('textarea').value.trim();
+ if(v){notes[k]=v;activeNoteKey=k;}else{delete notes[k];if(activeNoteKey===k)activeNoteKey=null;}
+ persist();closeBubble();render();
+}
+function closeBubble(){if(!bubble)return;bubble.b.remove();bubble.scrim.remove();bubble=null;}
+
+function renderPanel(){
+ const panel=$('notePanel');const k=activeNoteKey;
+ if(!k||!notes[k]){panel.innerHTML='';return;}
+ const d=new Date(k+'T12:00:00');
+ panel.innerHTML=`<div class="note-panel"><div class="note-head"><div class="note-date">${d.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}</div><button class="close-x" aria-label="Закрыть">×</button></div><div class="note-body"></div><div class="note-actions"><button class="smallbtn delete">Удалить</button><button class="smallbtn edit">Изменить</button></div></div>`;
+ panel.querySelector('.note-body').textContent=notes[k];
+ panel.querySelector('.close-x').onclick=()=>{activeNoteKey=null;renderPanel();};
+ panel.querySelector('.delete').onclick=()=>{delete notes[k];if(activeNoteKey===k)activeNoteKey=null;persist();render();};
+ panel.querySelector('.edit').onclick=()=>{const el=document.querySelector(`[data-key="${k}"]`);if(el){const r=el.getBoundingClientRect();openBubble(el,k,r.left+r.width/2,r.bottom);}};
+}
+
+$('prev').onclick=()=>{if(consumeSuppress())return;closeMonthMenu();closeBubble();shown.setMonth(shown.getMonth()-1);render();};
+$('next').onclick=()=>{if(consumeSuppress())return;closeMonthMenu();closeBubble();shown.setMonth(shown.getMonth()+1);render();};
+
+$('days').addEventListener('click',e=>{
+ if(consumeSuppress())return;
+ const el=e.target.closest('.day');if(!el)return;
+ const k=el.dataset.key;
+ if(longFired){longFired=false;return;}
+ const now=Date.now();
+ if(lastTap.key===k&&now-lastTap.time<380){toggleMark(k);lastTap={key:null,time:0};return;}
+ lastTap={key:k,time:now};
+ activeNoteKey=notes[k]?k:null;
+ render();
+});
+
+render();
+
+/* ============ SERVICE WORKER ============ */
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('service-worker.js').catch(()=>{});
+  });
+}
+</script>
+</body>
+</html>
